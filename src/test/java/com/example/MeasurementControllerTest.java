@@ -1,33 +1,34 @@
-package com.singeev.utilitiesMonitor;
+package com.example;
 
-import com.singeev.utilitiesMonitor.controller.MeasurementController;
-import com.singeev.utilitiesMonitor.entity.Measurement;
-import com.singeev.utilitiesMonitor.exception.RestErrorHandler;
-import com.singeev.utilitiesMonitor.service.MeasurementService;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import com.example.controller.MeasurementController;
+import com.example.dto.MeasurementDto;
+import com.example.entity.Measurement;
+import com.example.service.MeasurementService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.Arrays;
 
-import static com.singeev.utilitiesMonitor.TestUtil.*;
+import static com.example.TestUtil.*;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@RunWith(SpringRunner.class)
 @SpringBootTest
 public class MeasurementControllerTest {
 
@@ -39,9 +40,9 @@ public class MeasurementControllerTest {
     @InjectMocks
     private MeasurementController testController;
 
-    @Before
+    @BeforeEach
     public void setUp() {
-        MockitoAnnotations.initMocks(this);
+        MockitoAnnotations.openMocks(this);
         this.mockMvc = MockMvcBuilders
                 .standaloneSetup(testController)
                 .build();
@@ -57,8 +58,8 @@ public class MeasurementControllerTest {
         when(measurementServiceMock.save(any(Measurement.class))).thenReturn(saved);
 
         mockMvc.perform(post("/measurements")
-                .contentType(TestUtil.APPLICATION_JSON_UTF8)
-                .content(TestUtil.convertObjectToJsonBytes(measurement)))
+                        .contentType(TestUtil.APPLICATION_JSON_UTF8)
+                        .content(TestUtil.convertObjectToJsonBytes(measurement)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(TestUtil.APPLICATION_JSON_UTF8))
                 .andExpect(jsonPath("$.id", is(1)))
@@ -70,14 +71,20 @@ public class MeasurementControllerTest {
 
     @Test
     public void shouldReturnAllHistoryByUserId() throws Exception {
-
-        when(measurementServiceMock.findByUserId(USER_ID))
-                .thenReturn(Arrays.asList(new Measurement(), new Measurement()));
+        Page<MeasurementDto> page = new PageImpl<>(
+                Arrays.asList(new MeasurementDto(1L, 1L, 45.4, 45.2, 45.9, Instant.now()),
+                        new MeasurementDto(2L, 1L, 45.4, 45.2, 45.9, Instant.now())),
+                PageRequest.of(0, 100),
+                2
+        );
+        when(measurementServiceMock.findByUserId(eq(USER_ID), any(Pageable.class)))
+                .thenReturn(page);
 
         mockMvc.perform(get("/users/" + USER_ID + "/measurements"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(TestUtil.APPLICATION_JSON_UTF8))
-                .andExpect(jsonPath("$", hasSize(2)));
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.totalElements", is(2)));
     }
 
     @Test
@@ -86,8 +93,8 @@ public class MeasurementControllerTest {
         measurement.setUserId(null);
 
         mockMvc.perform(post("/measurements")
-                .contentType(TestUtil.APPLICATION_JSON_UTF8)
-                .content(TestUtil.convertObjectToJsonBytes(measurement)))
+                        .contentType(TestUtil.APPLICATION_JSON_UTF8)
+                        .content(TestUtil.convertObjectToJsonBytes(measurement)))
                 .andExpect(status().is4xxClientError());
     }
 }

@@ -1,6 +1,6 @@
-package com.singeev.utilitiesMonitor.exception;
+package com.example.exception;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.AllArgsConstructor;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
@@ -17,13 +17,10 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @ControllerAdvice
+@AllArgsConstructor
 public class RestErrorHandler {
 
-    @Autowired
-    private MessageSource messageSource;
-
-    public RestErrorHandler() {
-    }
+    private final MessageSource messageSource;
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
@@ -31,12 +28,12 @@ public class RestErrorHandler {
     public Map<String, String> processValidationError(MethodArgumentNotValidException ex) {
         BindingResult result = ex.getBindingResult();
         return result.getFieldErrors()
-                    .stream()
-                    .collect(Collectors.toMap(FieldError::getField, this::resolveLocalizedErrorMessage));
+                .stream()
+                .collect(Collectors.toMap(FieldError::getField, this::resolveLocalizedErrorMessage));
     }
 
     private String resolveLocalizedErrorMessage(FieldError fieldError) {
-        Locale currentLocale =  LocaleContextHolder.getLocale();
+        Locale currentLocale = LocaleContextHolder.getLocale();
         return messageSource.getMessage(fieldError, currentLocale);
     }
 }
